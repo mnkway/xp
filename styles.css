@@ -371,3 +371,78 @@ img[src*="twitchoff"] {
 .username .twitch-link:hover {
     color: #000080;  /* Windows XP blue color to match the theme */
 }
+
+
+/* ========== Boîte à suggestions ========== */
+/* icônes 16x16 affichées x2, pixels nets */
+.xp-icon { width: 32px; height: 32px; margin-right: 6px; vertical-align: middle; image-rendering: pixelated; }
+.titlebar .xp-icon { width: 16px; height: 16px; vertical-align: -1px; }
+#suggest-open, #suggest-toggle, .env-letter button {
+  padding: 2px 10px; font: 1rem Tahoma, Geneva, sans-serif; color: #000080; cursor: pointer;
+  background: #e5ecf9; border: 2px outset #a0c4f0; border-radius: 4px;
+}
+#suggest-open { margin-left: .5rem; box-shadow: 2px 2px 0 #888; }
+#win-suggest { width: 400px; max-width: 100%; }
+#win-suggest .titlebar { cursor: move; }
+#win-suggest .window-content { padding: 1rem; text-align: center; }
+#suggest-message { min-height: 32px; margin: .6rem 0; color: #000080; }
+
+.envelope { position: relative; z-index: 0; width: 260px; height: 270px; margin: 0 auto; }
+.envelope[hidden] { display: none; }
+.envelope::before {                           /* dos de l'enveloppe */
+  content: ''; position: absolute; inset: 110px 0 0; background: #c9b750; border: 4px solid #808000;
+}
+.env-letter {
+  position: absolute; left: 14px; right: 14px; bottom: 8px; height: 140px; padding: 10px;
+  display: flex; flex-direction: column; gap: 6px; align-items: center;
+  background: #fff; border: 4px solid; border-color: #808080 #000 #000 #808080; color: #000080; transition: transform .5s;
+}
+.env-letter input { width: 100%; padding: 4px 6px; font: 1rem Tahoma, Geneva, sans-serif; border: 2px inset #a0c4f0; }
+.env-results { position: absolute; z-index: 5; top: 74px; left: 28px; right: 28px; background: #fff; box-shadow: 2px 2px 0 #888; }
+.env-results button {
+  display: block; width: 100%; padding: 5px 6px; text-align: left; cursor: pointer;
+  font: .85rem Tahoma, Geneva, sans-serif; color: #000; background: #fff; border: 1px solid #7f9db9; border-top: 0;
+}
+.env-results button:hover, .env-results button:focus { background: #316ac5; color: #fff; outline: 0; }
+.env-hint { position: absolute; inset: 35px 0 auto; color: #000080; line-height: 1.5; }
+.envelope:not(.open) { cursor: pointer; }
+.env-front { position: absolute; inset: 110px 0 0; pointer-events: none; background: url(images/xp/envelope-front.png) 0 0/100% 100%; image-rendering: pixelated; }
+.env-flap {
+  position: absolute; top: 110px; left: 0; width: 100%; height: 96px; border: 0; cursor: pointer;
+  background: url(images/xp/envelope-flap.png) 0 0/100% 100%; image-rendering: pixelated;
+  transform-origin: top; transition: transform .4s .45s;
+}
+.env-flap:hover { filter: brightness(1.04); }
+.envelope.open .env-flap { transform: scaleY(-1); z-index: -1; transition: transform .4s; }
+.envelope.open .env-letter { transform: translateY(-115px); transition-delay: .35s; }
+
+.piles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; max-height: 300px; overflow: auto; }
+.piles:not(:has(.pile)) { display: block; padding: 2rem 0; }
+.piles[hidden] { display: none !important; }
+.pile {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0;
+  padding: 4px; background: none; border: 1px solid transparent; cursor: pointer;
+  font: .85rem Tahoma, Geneva, sans-serif; color: #000080; overflow-wrap: anywhere;
+}
+.pile:hover, .pile:focus-visible { background: #e5ecf9; border: 1px dotted #000080; }
+.stack { position: relative; display: block; width: 70px; height: 90px; }
+.stack i {
+  position: absolute; width: 60px; height: 30px; image-rendering: pixelated;
+  background: url(images/xp/sheet.png) 0 0/100% 100%;
+}
+.stack i:last-child { background-image: url(images/xp/sheet-top.png); }
+
+/* ========== Konami ========== */
+.crash { position: fixed; inset: 0; z-index: 10000; overflow: hidden; }
+.crash-box { position: absolute; width: 270px; background: #ece9d8; border: 2px solid #0f4d92; box-shadow: 2px 2px 0 rgba(0,0,0,.4); }
+.crash-box p { padding: 1rem; font-size: .9rem; }
+.crash-box b { display: inline-block; width: 22px; line-height: 22px; margin-right: 6px; border-radius: 50%; background: #e81123; color: #fff; text-align: center; }
+.crash.bsod { background: #0000aa; color: #fff; padding: 8vh 6vw; overflow: auto; cursor: pointer; font: 1.1rem/1.5 "Lucida Console", Consolas, monospace; }
+.crash.bsod p { margin-bottom: 1.5rem; white-space: pre-line; }
+
+@media (max-width:575.98px){
+  #suggest-open { margin: .6rem 0 0; }
+}
+@media (prefers-reduced-motion: reduce){
+  .env-letter, .env-flap { transition: none !important; }
+}

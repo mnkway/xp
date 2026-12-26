@@ -83,6 +83,7 @@ CE CODE A ETE CREE PAR TATHAN
         placeholder="🔍 Rechercher un jeu…"
         autocomplete="off"
       />
+      <button type="button" id="suggest-open" hidden><img class="xp-icon" src="images/xp/mail.png" alt="">Suggérer un jeu</button>
     </div>
 
     <!-- Liste de jeux -->
@@ -132,6 +133,35 @@ CE CODE A ETE CREE PAR TATHAN
           <a class="link-card" href="https://www.instagram.com/mnkway/"        target="_blank"><span class="text">Stream</span></a>
           <a class="link-card" href="https://instagram.com/mnkway_gunpla" target="_blank"><span class="text">Gunpla</span></a>
         </div>
+      </div>
+    </div>
+
+    <!-- Fenêtre XP : Boîte à suggestions -->
+    <div class="xp-window" id="win-suggest" data-title="Suggestions" style="display:none;">
+      <div class="titlebar">
+        <span class="title-text"><img class="xp-icon" src="images/xp/mail.png" alt="">Boîte à suggestions</span>
+        <div class="controls">
+          <button class="control-btn minimize" aria-label="Minimiser"></button>
+          <button class="control-btn maximize" aria-label="Maximiser"></button>
+          <button class="control-btn close"    aria-label="Fermer"></button>
+        </div>
+      </div>
+      <div class="window-content">
+        <div class="envelope" id="envelope">
+          <p class="env-hint">Un jeu à suggérer ?<br>Clique sur l'enveloppe !</p>
+          <form class="env-letter" id="suggest-form" inert>
+            <label for="suggest-input">Quel jeu ?</label>
+            <input type="text" id="suggest-input" name="game" maxlength="60" required autocomplete="off">
+            <button type="submit"><img class="xp-icon" src="images/xp/mail.png" alt="">Envoyer</button>
+          </form>
+          <div class="env-front"></div>
+          <div class="env-results" id="suggest-results"></div>
+          <button type="button" class="env-flap" aria-label="Ouvrir l'enveloppe"></button>
+        </div>
+        <div class="piles" id="piles" hidden></div>
+        <div id="suggest-human"></div>
+        <p id="suggest-message" role="status"></p>
+        <button type="button" id="suggest-toggle"><img class="xp-icon" src="images/xp/pages.png" alt="">Voir les suggestions</button>
       </div>
     </div>
   </div>

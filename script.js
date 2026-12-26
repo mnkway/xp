@@ -1,4 +1,10 @@
 let zTop = 1000;
+const POPUPS = ['win-pc', 'win-insta', 'win-suggest'];
+
+/* URL du serveur de votes (dossier worker/). Vide = la boîte à suggestions reste cachée. */
+const SUGGEST_API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://mnkway-suggestions.gogeto2000.workers.dev';
+/* Clé publique Turnstile (anti-robots). En local : clé de test officielle de Cloudflare. */
+const TURNSTILE_KEY = location.hostname === 'localhost' ? '1x00000000000000000000AA' : '0x4AAAAAAHDMqgt0DZk3L3pM';
 
 /* ─────────────── Jeux list ─────────────── */
 const gameSlugs = [
@@ -68,8 +74,8 @@ function setupWindow(win) {
   win.addEventListener('mousedown', bringToFront);
   win.bringToFront = bringToFront;
 
-  /* DRAG for PC & Insta windows */
-  if (win.id==='win-pc' || win.id==='win-insta') {
+  /* DRAG for popup windows */
+  if (POPUPS.includes(win.id)) {
     let isDragging=false, offsetX=0, offsetY=0;
     titlebar.addEventListener('mousedown', e=>{
       if (e.button!==0||win.classList.contains('maximized')) return;
@@ -146,7 +152,7 @@ function setupWindow(win) {
   });
   btnClose.addEventListener('click', e=>{
     e.stopPropagation();
-    if(win.id==='win-pc'||win.id==='win-insta') win.style.display='none';
+    if(POPUPS.includes(win.id)) win.style.display='none';
     else win.remove();
     updateSeparator();
   });
@@ -159,17 +165,34 @@ const avatarWrapper = document.querySelector('.avatar-wrapper');
 const avatarImg     = avatarWrapper.querySelector('.avatar');
 const defaultAvatar = avatarImg.src;
 
+function showStatus(online){
+  profileEl.classList.toggle('online',  online);
+  profileEl.classList.toggle('offline', !online);
+  statusText.textContent = online ? 'En Stream' : 'Pas en Stream';
+}
+
+/* Live check: answers "1 hour, 56 minutes" or "mnkway is offline" */
+async function fetchLive(){
+  const res  = await fetch('https://decapi.me/twitch/uptime/mnkway', {
+    cache:'no-store', signal:AbortSignal.timeout(8000)
+  });
+  const text = (await res.text()).trim();
+  if(res.ok && /^\d+ (second|minute|hour|day|week)/i.test(text)) return true;
+  if(res.ok && /is offline$/i.test(text)) return false;
+  throw new Error(`Unexpected answer: ${text.slice(0,80)}`);
+}
+
+/* Backup: the JSON from the GitHub Action, which can be hours old */
+async function fetchBackup(){
+  const res = await fetch('./twitch-status.json?ts='+Date.now());
+  const { online, checked } = await res.json();
+  if(Date.now() - Date.parse(checked) > 30*60_000) throw new Error('Backup status too old');
+  return online;
+}
+
 async function loadStatus(){
-  try {
-    const res        = await fetch('./twitch-status.json?ts='+Date.now());
-    const { online } = await res.json();
-    // toggle classes + text
-    profileEl.classList.toggle('online',  online);
-    profileEl.classList.toggle('offline', !online);
-    statusText.textContent = online ? 'En Stream' : 'Pas en Stream';
-  } catch(e){
-    console.warn('Could not load Twitch status', e);
-  }
+  try { showStatus(await fetchLive().catch(fetchBackup)); }
+  catch(e){ console.warn('Could not load Twitch status', e); }
 }
 
 // initial + every minute
@@ -194,32 +217,22 @@ primaryCards.forEach(c=>{
   c.querySelector('.menu').addEventListener('click', e=>e.stopPropagation());
 });
 
+function openPopup(id){
+  const win=document.getElementById(id);
+  win.style.display=''; win.bringToFront();
+  win.style.position='fixed'; win.style.transition='none';
+  updateSeparator();
+  requestAnimationFrame(()=>{
+    const {width:w, height:h}=win.getBoundingClientRect();
+    win.style.left=`${(innerWidth-w)/2}px`;
+    win.style.top =`${Math.max(0,(innerHeight-h)/2)}px`;
+  });
+}
+
 function goToLink(){
   const dest=this.dataset.link;
-  if(dest==='mon-pc'){
-    const pc=document.getElementById('win-pc');
-    pc.style.display='';
-    pc.bringToFront();
-    pc.style.position='fixed';
-    pc.style.transition='none';
-    requestAnimationFrame(()=>{
-      const {width:w, height:h}=pc.getBoundingClientRect();
-      pc.style.left=`${(innerWidth-w)/2}px`;
-      pc.style.top =`${(innerHeight-h)/2}px`;
-    });
-    return;
-  }
-  if(dest==='insta'){
-    const insta=document.getElementById('win-insta');
-    insta.style.display=''; insta.bringToFront();
-    insta.style.position='fixed'; insta.style.transition='none';
-    requestAnimationFrame(()=>{
-      const {width:w, height:h}=insta.getBoundingClientRect();
-      insta.style.left=`${(innerWidth-w)/2}px`;
-      insta.style.top =`${(innerHeight-h)/2}px`;
-    });
-    return;
-  }
+  if(dest==='mon-pc') return openPopup('win-pc');
+  if(dest==='insta')  return openPopup('win-insta');
   const urlMap = {
     twitter:'https://x.com/MNKway_',
     'chaine-vod':'https://www.youtube.com/@mnkway/featured',
@@ -261,6 +274,221 @@ function setupJeuxSearch(){
   });
 }
 
+/* ───────── Anti-robots : Cloudflare Turnstile, chargé au premier vote ───────── */
+let turnstileReady;
+function humanToken(box){
+  turnstileReady ??= new Promise((ok, ko)=>{
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.onload = ok;
+    script.onerror = ()=>{ turnstileReady = undefined; script.remove(); ko(new Error()); };
+    document.head.append(script);
+  });
+  return turnstileReady.then(()=>new Promise((ok, ko)=>{
+    const id = turnstile.render(box, {
+      sitekey:TURNSTILE_KEY, appearance:'interaction-only', language:'fr',
+      callback:token=>{ ok(token); turnstile.remove(id); },
+      'error-callback':()=>{ ko(new Error()); turnstile.remove(id); return true; }
+    });
+  }));
+}
+
+/* Vrais jeux uniquement : recherche dans Wikidata, base libre et sans clé */
+async function searchGames(text){
+  const res = await fetch('https://www.wikidata.org/w/api.php?' + new URLSearchParams({
+    action:'wbsearchentities', format:'json', origin:'*', type:'item',
+    language:'fr', uselang:'fr', limit:30, search:text
+  }), { signal:AbortSignal.timeout(8000) });
+  if(!res.ok) throw new Error();
+  return (await res.json()).search
+    .filter(g=>/^(jeu vidéo|extension|remake|remaster|compilation|video game|\d{4} .*video game)/i.test(g.description||''))
+    .slice(0,5)
+    .map(g=>({ id:g.id, label:g.label, year:g.description.match(/\b(19|20)\d\d\b/)?.[0] || '' }));
+}
+
+/* ───────── Boîte à suggestions ───────── */
+const toKey = s => s.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+
+function setupSuggestions(){
+  if(!SUGGEST_API) return;
+  const win      = document.getElementById('win-suggest');
+  const openBtn  = document.getElementById('suggest-open');
+  const envelope = document.getElementById('envelope');
+  const flap     = envelope.querySelector('.env-flap');
+  const form     = document.getElementById('suggest-form');
+  const input    = form.elements.game;
+  const piles    = document.getElementById('piles');
+  const message  = document.getElementById('suggest-message');
+  const toggle   = document.getElementById('suggest-toggle');
+  const ERRORS   = {
+    limit:  'Doucement ! Reviens demain pour voter encore.',
+    invalid:'Ce jeu ne passe pas.',
+    robot:  'Tu ressembles à un robot, réessaie.'
+  };
+  const results  = document.getElementById('suggest-results');
+  const human    = document.getElementById('suggest-human');
+  let busy = false, picked = null, typing;
+
+  async function api(options){
+    const res  = await fetch(SUGGEST_API, { signal:AbortSignal.timeout(8000), ...options });
+    const data = await res.json();
+    if(!res.ok) throw new Error(ERRORS[data.error] || '');
+    return data;
+  }
+  const icon = name => {
+    const img = document.createElement('img');
+    img.className = 'xp-icon'; img.src = `images/xp/${name}.png`; img.alt = '';
+    return img;
+  };
+  const say = (text, type='info') => message.replaceChildren(...(text ? [icon(type), text] : []));
+  const oops = e => say(Object.values(ERRORS).includes(e.message)
+    ? e.message : 'La boîte est coincée, réessaie plus tard.', 'warning');
+
+  function openEnvelope(open){
+    envelope.classList.toggle('open', open);
+    form.inert = !open;
+    results.replaceChildren();
+    flap.disabled = open;
+    if(open) input.focus({ preventScroll:true });
+  }
+  function showPiles(show){
+    piles.hidden = !show;
+    envelope.hidden = show;
+    toggle.replaceChildren(icon(show ? 'write' : 'pages'), show ? 'Écrire une suggestion' : 'Voir les suggestions');
+  }
+
+  /* Plus il y a de votes, plus le tas de papier est haut */
+  function render(list){
+    const total = list.reduce((n,g)=>n+g.votes, 0);
+    const max   = Math.max(12, ...list.map(g=>g.votes));
+    piles.replaceChildren(...list.map(({id,label,votes})=>{
+      const pile  = document.createElement('button');
+      const stack = document.createElement('span');
+      const name  = document.createElement('span');
+      const count = document.createElement('small');
+      pile.type = 'button'; pile.className = 'pile'; pile.title = 'Voter pour ce jeu';
+      stack.className = 'stack';
+      for(let i=0; i<Math.ceil(votes/max*12); i++){
+        const sheet = document.createElement('i');
+        sheet.style.bottom = `${i*4}px`;
+        sheet.style.left   = `${6+((i*37)%5-2)*2}px`;   // pile un peu de travers
+        stack.append(sheet);
+      }
+      name.textContent  = label;
+      count.textContent = `${votes} vote${votes>1?'s':''} · ${Math.round(votes/total*100)} %`;
+      pile.append(stack, name, count);
+      pile.addEventListener('click', ()=>vote(id));
+      return pile;
+    }));
+    if(!list.length) piles.textContent = 'Aucune suggestion pour le moment.';
+  }
+
+  async function vote(id){
+    if(busy) return false;
+    busy = true; say('Un instant…');
+    try {
+      const { added, suggestions } = await api({
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({ id, token:await humanToken(human) })
+      });
+      render(suggestions);
+      say(added ? 'Vote ajouté sur la pile !' : 'Tu as déjà voté pour ce jeu.');
+      return true;
+    } catch(e){ oops(e); return false; }
+    finally { busy = false; }
+  }
+
+  openBtn.hidden = false;
+  openBtn.addEventListener('click', ()=>{
+    say(''); showPiles(false); openEnvelope(false);
+    openPopup(win.id);
+  });
+  envelope.addEventListener('click', ()=>{
+    if(!envelope.classList.contains('open')){ say(''); openEnvelope(true); }
+  });
+  /* On tape, on choisit dans la liste, on envoie */
+  function pick(game){
+    picked = game; input.value = game.label;
+    results.replaceChildren(); say('');
+  }
+  input.addEventListener('input', ()=>{
+    clearTimeout(typing); picked = null; results.replaceChildren();
+    const text = input.value.trim();
+    if(text.length<2) return;
+    typing = setTimeout(async ()=>{
+      let games;
+      try { games = await searchGames(text); }
+      catch(e){ return oops(e); }
+      if(input.value.trim()!==text || picked || form.inert) return;   // réponse périmée
+      say(games.length ? '' : 'Aucun jeu trouvé avec ce nom.');
+      results.replaceChildren(...games.map(game=>{
+        const btn  = document.createElement('button');
+        const year = document.createElement('small');
+        btn.type = 'button'; year.textContent = game.year;
+        btn.append(game.label, ' ', year);
+        btn.addEventListener('click', e=>{ e.stopPropagation(); pick(game); });
+        return btn;
+      }));
+    }, 500);
+  });
+  form.addEventListener('submit', async e=>{
+    e.preventDefault();
+    if(!picked) return say('Choisis un jeu dans la liste.');
+    if(gameSlugs.some(slug=>toKey(slug)===toKey(picked.label))) return say('Ce jeu est déjà sur le site !', 'warning');
+    if(!await vote(picked.id)) return;
+    input.value = ''; picked = null;
+    openEnvelope(false);                       // la lettre rentre, puis on montre les piles
+    setTimeout(()=>showPiles(true), 1000);
+  });
+  toggle.addEventListener('click', async ()=>{
+    say('');
+    if(!piles.hidden){ showPiles(false); openEnvelope(false); return; }
+    try { render((await api()).suggestions); showPiles(true); }
+    catch(e){ oops(e); }
+  });
+}
+
+/* ───────── Konami code ───────── */
+function setupKonami(){
+  const code = ['arrowup','arrowup','arrowdown','arrowdown',
+                'arrowleft','arrowright','arrowleft','arrowright','b','a'];
+  let keys = [], crashed = false;
+  document.addEventListener('keydown', e=>{
+    if(crashed || !e.key) return;
+    keys = [...keys, e.key.toLowerCase()].slice(-code.length);
+    if(keys.join()===code.join()){ crashed = true; crash(); }
+  });
+}
+function crash(){
+  const layer = document.createElement('div');
+  layer.className = 'crash';
+  document.body.append(layer);
+  document.activeElement?.blur();
+  const total = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 28;
+  let n = 0;
+  const timer = setInterval(()=>{
+    if(n===total){ clearInterval(timer); setTimeout(blueScreen, 700, layer); return; }
+    const box = document.createElement('div');
+    box.className = 'crash-box';
+    box.innerHTML = '<div class="titlebar">mnkway.exe</div><p><b>×</b> Benêt ! T\'as trouvé le code.</p>';
+    box.style.left = `${(n*26) % Math.max(1, innerWidth-280)}px`;
+    box.style.top  = `${(n*22) % Math.max(1, innerHeight-120)}px`;
+    layer.append(box);
+    n++;
+  }, 60);
+}
+function blueScreen(layer){
+  layer.classList.add('bsod');
+  layer.innerHTML = `<p>Un problème a été détecté et Mnkway a été arrêté
+pour éviter d'endommager votre backlog.</p>
+<p>SKILL_ISSUE_NOT_HANDLED</p>
+<p>*** STOP: 0x00000072 (0xUUDDLRLR, 0x0000000B, 0x0000000A)</p>
+<p>Appuyez sur une touche pour redémarrer_</p>`;
+  const restart = ()=>location.reload();
+  document.addEventListener('keydown', restart, { once:true });
+  layer.addEventListener('click', restart, { once:true });
+}
+
 /* ───────── Boot everything ───────── */
 document.querySelectorAll('.xp-window').forEach(setupWindow);
 document.getElementById('reset-link')?.addEventListener('click',e=>{
@@ -268,4 +496,6 @@ document.getElementById('reset-link')?.addEventListener('click',e=>{
 });
 autoLoadJeux();
 setupJeuxSearch();
+setupSuggestions();
+setupKonami();
 updateSeparator();
