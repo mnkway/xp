@@ -2,6 +2,7 @@ let zTop = 1000;
 
 /* ─────────────── Jeux list ─────────────── */
 const gameSlugs = [
+  'Baroque',
   "Demon's_Souls",
   "Xanadu_Next",
   'Bloodborne',
