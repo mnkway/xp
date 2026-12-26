@@ -2,6 +2,10 @@ let zTop = 1000;
 
 /* ─────────────── Jeux list ─────────────── */
 const gameSlugs = [
+  'God_Of_War_Trilogie',
+  'Metroid_Prime',
+  'Sin_&_Punishment_Star_Successor',
+  'Super_Metroid',
   'Baroque',
   "Demon's_Souls",
   "Xanadu_Next",
