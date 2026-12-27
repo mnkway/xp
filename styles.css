@@ -461,3 +461,51 @@ img[src*="twitchoff"] {
   .pile-name.scroll { text-overflow: ellipsis; }
   .pile-name.scroll span { display: inline; animation: none; }
 }
+
+/* ========== Mise en page : marges, fenêtres agrandies, téléphone ========== */
+.container { padding-bottom: 42px; }                /* place pour la barre des tâches */
+.titlebar { gap: 8px; }
+.title-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.controls, .titlebar .control-btn { flex-shrink: 0; }
+.window-content, #win-links .window-content { padding: 2rem clamp(1rem, 7vw, 6rem); }
+#win-pc .window-content, #win-insta .window-content, #win-suggest .window-content { padding: 1rem; }
+
+/* !important : passe devant la position écrite par le script (ouverture, déplacement) */
+.xp-window.maximized {
+  position: fixed !important; inset: 8px 8px 50px !important; transform: none;
+  width: auto !important; height: auto !important; max-width: none !important; margin: 0 !important;
+}
+/* une petite fenêtre ne dépasse jamais de l'écran */
+#win-pc, #win-insta, #win-suggest { max-width: calc(100vw - 16px); }
+:is(#win-pc, #win-insta, #win-suggest):not(.maximized) .window-content { height: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
+#win-suggest.maximized .piles { max-height: none; grid-template-columns: repeat(auto-fit, 105px); justify-content: center; }
+
+/* pages des jeux */
+.xp-window.blog-window .window-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.blog-window .title-text { margin-right: auto; }
+.blog-window h2 { margin-bottom: .75rem; line-height: 1.3; }
+.blog-window .critic-box { overflow-wrap: anywhere; }
+.blog-window .guide-section .used-list li strong { width: 190px; }
+.blog-window .guide-section .used-list li a { align-self: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.blog-window .guide-section .used-list li:last-child { margin-bottom: 0; }
+.blog-window .guide-section .used-list li.used-video iframe { max-width: 100%; min-width: 0; height: auto; }
+.blog-window .footer-note { margin: 0; }
+
+@media (max-width:767px){
+  .xp-window.blog-window .window-content { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}
+@media (max-width:575.98px){
+  .container { padding: .75rem .75rem 42px; }
+  .xp-window { margin-bottom: 1rem; }
+  .separator { margin: 1rem 0; }
+  .window-content, #win-links .window-content { padding: 1.25rem .75rem; }
+  .xp-window.blog-window .window-content { padding: .75rem; }
+  .blog-window .section, .blog-window .critic-box { padding: .75rem; }
+  .blog-window h2 { font-size: 1.1rem; }
+  .blog-window .guide-section .used-list { gap: 0; }
+  .blog-window .guide-section .used-list li { gap: .35rem; }
+  .blog-window .guide-section .used-list li strong { width: auto; }
+  .blog-window .guide-section .used-list li.used-video iframe { width: 100%; }
+  #game-search, #suggest-open { width: 100%; }
+  .link-card { padding: 1rem 2rem; }
+}

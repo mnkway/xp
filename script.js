@@ -50,6 +50,7 @@ const gameSlugs = [
    ────────────────────────────────────────── */
 function updateSeparator() {
   const sep  = document.getElementById('separator');
+  if(!sep) return;                           // pages des jeux : une seule fenêtre
   const wins = [...document.querySelectorAll('.xp-window')];
   const visible = wins.filter(w => getComputedStyle(w).display !== 'none');
   sep.style.display = visible.length > 1 ? 'block' : 'none';
@@ -64,7 +65,6 @@ function showBrokenOverlay() {
 
 /* ─────────────── Window bootstrapping ─────────────── */
 function setupWindow(win) {
-  const title    = win.dataset.title || 'Fenêtre';
   const btnMin   = win.querySelector('.minimize');
   const btnMax   = win.querySelector('.maximize');
   const btnClose = win.querySelector('.close');
@@ -81,19 +81,19 @@ function setupWindow(win) {
       if (e.button!==0||win.classList.contains('maximized')) return;
       isDragging=true; bringToFront();
       const rect = win.getBoundingClientRect();
-      win.style.position='absolute'; win.style.margin='0';
-      win.style.left=`${rect.left+window.scrollX}px`;
-      win.style.top =`${rect.top +window.scrollY}px`;
-      offsetX = e.clientX + window.scrollX - rect.left;
-      offsetY = e.clientY + window.scrollY - rect.top;
+      win.style.position='fixed'; win.style.margin='0';
+      win.style.left=`${rect.left}px`;
+      win.style.top =`${rect.top}px`;
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
       document.addEventListener('mousemove', onDrag);
       document.addEventListener('mouseup',   stopDrag);
       e.preventDefault();
     });
     function onDrag(e){
       if(!isDragging) return;
-      win.style.left=`${e.clientX+window.scrollX-offsetX}px`;
-      win.style.top =`${e.clientY+window.scrollY-offsetY}px`;
+      win.style.left=`${e.clientX-offsetX}px`;
+      win.style.top =`${Math.max(0, e.clientY-offsetY)}px`;
     }
     function stopDrag(){
       isDragging=false;
@@ -132,17 +132,21 @@ function setupWindow(win) {
   /* Controls: maximize / minimize / close */
   btnMax.addEventListener('click', e=>{
     e.stopPropagation();
-    const mx = win.classList.toggle('maximized');
-    btnMax.textContent = mx ? '❐' : '☐';
+    win.classList.toggle('maximized');
     bringToFront();
   });
   btnMin.addEventListener('click', e=>{
     e.stopPropagation();
     win.style.display='none';
-    const tb=document.getElementById('taskbar'),
-          btn=document.createElement('button');
+    let tb=document.getElementById('taskbar');
+    if(!tb){                                 // pas de barre des tâches sur les pages des jeux
+      tb=document.createElement('div');
+      tb.id=tb.className='taskbar';
+      document.body.append(tb);
+    }
+    const btn=document.createElement('button');
     btn.className='taskbar-btn';
-    btn.textContent=title;
+    btn.textContent=win.dataset.title || 'Fenêtre';
     btn.addEventListener('click',()=>{
       win.style.display=''; win.bringToFront();
       btn.remove(); updateSeparator();
@@ -162,8 +166,8 @@ function setupWindow(win) {
 const profileEl  = document.querySelector('.profile');
 const statusText = document.getElementById('stream-text');
 const avatarWrapper = document.querySelector('.avatar-wrapper');
-const avatarImg     = avatarWrapper.querySelector('.avatar');
-const defaultAvatar = avatarImg.src;
+const avatarImg     = avatarWrapper?.querySelector('.avatar');
+const defaultAvatar = avatarImg?.src;
 
 function showStatus(online){
   profileEl.classList.toggle('online',  online);
@@ -195,18 +199,20 @@ async function loadStatus(){
   catch(e){ console.warn('Could not load Twitch status', e); }
 }
 
-// initial + every minute
-loadStatus();
-setInterval(loadStatus, 60_000);
+// initial + every minute (page d'accueil seulement)
+if(profileEl){
+  loadStatus();
+  setInterval(loadStatus, 60_000);
+}
 
 // swap only the IMG on hover—no transform applied
-avatarWrapper.addEventListener('mouseenter', ()=>{
+avatarWrapper?.addEventListener('mouseenter', ()=>{
   const isOnline = profileEl.classList.contains('online');
   avatarImg.src = isOnline
     ? 'images/twitchon.jpg'
     : 'images/twitchoff.jpg';
 });
-avatarWrapper.addEventListener('mouseleave', ()=>{
+avatarWrapper?.addEventListener('mouseleave', ()=>{
   avatarImg.src = defaultAvatar;
 });
 
@@ -219,13 +225,14 @@ primaryCards.forEach(c=>{
 
 function openPopup(id){
   const win=document.getElementById(id);
+  win.classList.remove('maximized');
   win.style.display=''; win.bringToFront();
   win.style.position='fixed'; win.style.transition='none';
   updateSeparator();
   requestAnimationFrame(()=>{
     const {width:w, height:h}=win.getBoundingClientRect();
     win.style.left=`${(innerWidth-w)/2}px`;
-    win.style.top =`${Math.max(0,(innerHeight-h)/2)}px`;
+    win.style.top =`${Math.max(0,(innerHeight-42-h)/2)}px`;   // 42 = barre des tâches
   });
 }
 
@@ -396,6 +403,7 @@ function setupSuggestions(){
   function scrollLongNames(){
     if(piles.hidden) return;
     piles.querySelectorAll('.pile-name').forEach(name=>{
+      name.classList.remove('scroll');
       const extra = name.scrollWidth - name.clientWidth;
       if(extra<=0) return;
       name.style.setProperty('--extra', `${-extra}px`);
@@ -420,6 +428,7 @@ function setupSuggestions(){
     finally { busy = false; }
   }
 
+  new ResizeObserver(scrollLongNames).observe(piles);   // fenêtre agrandie ou réduite
   openBtn.hidden = false;
   openBtn.addEventListener('click', ()=>{
     say(''); showPiles(false); openEnvelope(false);
@@ -512,12 +521,15 @@ pour éviter d'endommager votre backlog.</p>
 }
 
 /* ───────── Boot everything ───────── */
-document.querySelectorAll('.xp-window').forEach(setupWindow);
-document.getElementById('reset-link')?.addEventListener('click',e=>{
-  e.preventDefault(); location.reload();
-});
-autoLoadJeux();
-setupJeuxSearch();
-setupSuggestions();
+/* Les pages des jeux préparent leur fenêtre elles-mêmes */
+if(document.getElementById('jeux-list')){
+  document.querySelectorAll('.xp-window').forEach(setupWindow);
+  document.getElementById('reset-link')?.addEventListener('click',e=>{
+    e.preventDefault(); location.reload();
+  });
+  autoLoadJeux();
+  setupJeuxSearch();
+  setupSuggestions();
+  updateSeparator();
+}
 setupKonami();
-updateSeparator();
