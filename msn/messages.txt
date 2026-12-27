@@ -3,7 +3,7 @@ Chaque bloc est séparé par une ligne "---".
 Bloc 1 : les premiers messages, un par ligne.
 Blocs suivants : les blagues, envoyées au hasard, un bloc = un message.
 Un bloc qui commence par [spam] est envoyé ligne par ligne, très vite.
-Un lien vers une image affiche l'image. Si le site de l'image la bloque, le chat
+Un lien (https://...) est cliquable. Un lien vers une image affiche l'image. Si le site de l'image la bloque, le chat
 cherche un fichier du même nom dans ce dossier "msn".
 ---
 Y'a quoi?
@@ -114,3 +114,15 @@ Photo pour ceux qui vont crier au fake : https://image.noelshack.com/fichiers/20
 ---
 FRANÇOIS FILLON, 66 ans https://image.noelshack.com/fichiers/2016/46/1479245622-fillonsticker11.png
 dont le visage reflète la sincérité, l'honnêteté et la bienfaisance :)
+---
+matte ca https://tathan.moe/casa-de-tathan/
+---
+t'as pas 10 balles genre?
+---
+pardon mais tathan.moe met tellement la bite a mnkway.com
+---
+je suis le meilleur ami de Jean mais il ose pas le dire il est timide
+---
+ouayayaya envie de karaoker la
+---
+avec Jean on speedrun la calvitie j espere vmt il gagne

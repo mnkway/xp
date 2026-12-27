@@ -599,6 +599,11 @@ img[src*="twitchoff"] {
   background: linear-gradient(#0c59b9 0, #139ee9 5%, #18b5f2 12%, #139beb 20%, #1290e8 80%, #095bc9 100%); box-shadow: inset 1px 0 0 #6fc3ff;
 }
 .tray img { display: block; width: 32px; height: 32px; margin: auto; image-rendering: pixelated; }
+.tray { position: relative; }
+.tray.unread::after {                         /* un message en attente */
+  content: '1'; position: absolute; top: 3px; right: 4px; width: 16px; height: 16px; border: 1px solid #fff; border-radius: 50%;
+  background: #e81123; color: #fff; font: bold 11px/14px Tahoma, Geneva, sans-serif; text-align: center;
+}
 .tray:hover img { filter: brightness(1.15); }
 .tray.ring { animation: xp-ring 1s steps(1) 4; }
 .tray.ring img { animation: xp-shake .5s linear 8; }

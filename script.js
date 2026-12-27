@@ -103,12 +103,6 @@ function setupWindow(win) {
   function minimize(){ win.style.display='none'; addTask(); markTasks(); updateSeparator(); }
   function addTask(){
     if(task) return;
-    let tb=document.getElementById('taskbar');
-    if(!tb){                                 // pas de barre des tâches sur les pages des jeux
-      tb=document.createElement('div');
-      tb.id=tb.className='taskbar';
-      document.body.append(tb);
-    }
     task=document.createElement('button');
     task.className='taskbar-btn';
     const label=document.createElement('span');
@@ -121,7 +115,7 @@ function setupWindow(win) {
       if(!isPopup) removeTask();             // les petites gardent leur bouton tant qu'elles sont ouvertes
       bringToFront(); updateSeparator();
     });
-    tb.append(task);
+    document.getElementById('taskbar').append(task);
   }
   function removeTask(){ task?.remove(); task=undefined; }
   win.addTask = addTask;
@@ -662,6 +656,7 @@ async function setupKitPage(){
   $('#kit-prev').addEventListener('click', ()=>show(now-1));
   $('#kit-next').addEventListener('click', ()=>show(now+1));
   document.addEventListener('keydown', e=>{
+    if(e.target.closest?.('input, textarea')) return;   // on écrit dans le chat
     if(e.key==='ArrowLeft') show(now-1);
     if(e.key==='ArrowRight') show(now+1);
   });
@@ -677,6 +672,36 @@ async function setupKitPage(){
   $('.kit-photo').addEventListener('click', ()=>zoom.showModal());
   zoom.addEventListener('click', ()=>zoom.close());
   show(0);
+}
+
+/* Barre des tâches et fenêtre MSN : ajoutées ici pour être sur toutes les pages du site */
+function addTaskbar(){
+  document.body.insertAdjacentHTML('beforeend', `
+<div class="xp-window" id="win-msn" data-icon="msn" data-title="Tathan - Conversation" style="display:none;">
+  <div class="titlebar">
+    <span class="title-text">Tathan - Conversation</span>
+    <div class="controls">
+      <button class="control-btn minimize" aria-label="Minimiser"></button>
+      <button class="control-btn maximize" aria-label="Maximiser"></button>
+      <button class="control-btn close"    aria-label="Fermer"></button>
+    </div>
+  </div>
+  <div class="window-content">
+    <div class="msn-head">
+      <img src="${SITE}msn/tathan.jpg" alt="Photo de profil de Tathan">
+      <p><b>Tathan</b> <small>(En ligne)</small><br>Un site de <a href="https://tathan.moe" target="_blank" rel="noopener">Tathan le maxigoat</a></p>
+    </div>
+    <div class="msn-log" id="msn-log" role="log" tabindex="0" aria-label="Conversation"></div>
+    <p class="msn-typing" id="msn-typing"></p>
+    <form id="msn-form">
+      <textarea name="message" rows="2" maxlength="2000" required placeholder="Écris à Tathan…" aria-label="Ton message"></textarea>
+      <button type="submit">Envoyer</button>
+      <input type="email" name="email" maxlength="200" placeholder="Ton e-mail, si tu veux une réponse" aria-label="Ton e-mail (facultatif)" autocomplete="email">
+    </form>
+    <div id="msn-human"></div>
+  </div>
+</div>
+<div id="taskbar" class="taskbar"><button type="button" class="tray" id="msn-open" title="Un site de Tathan le maxigoat" aria-label="Conversation MSN avec Tathan"><img src="${SITE}images/xp/msn.png" alt=""></button></div>`);
 }
 
 /* ───────── MSN : Tathan écrit tout seul (msn/messages.txt), les réponses partent par e-mail ───────── */
@@ -696,15 +721,32 @@ function setupMsn(){
   };
   let started = false, answered = false, quietSince = 0, patience = 30_000;
 
-  /* L'icône sonne après 30 s, puis de temps en temps tant que la conversation est fermée */
+  /* L'icône sonne après 30 s puis de temps en temps, 3 fois au plus par visite,
+     et seulement sur l'accueil : on ne dérange pas quelqu'un qui lit un article */
+  const rings = () => +sessionStorage.getItem('msn-rang') || 0;
   function ring(){
     if(!win.isOpen()){
       tray.classList.add('ring');
+      sessionStorage.setItem('msn-rang', rings()+1);   // le premier message est donc déjà arrivé
+      loadMessages().catch(()=>{});
       setTimeout(()=>tray.classList.remove('ring'), 4000);
+      unread(true);
     }
-    setTimeout(ring, 75_000);
+    plan(Date.now() + 75_000);
   }
-  setTimeout(ring, 30_000);
+  /* pastille « 1 » : reste jusqu'à l'ouverture, même en changeant de page */
+  function unread(on){
+    sessionStorage.setItem('msn-unread', on ? 1 : '');
+    tray.classList.toggle('unread', on);
+    tray.setAttribute('aria-label', `Conversation MSN avec Tathan${on ? ' : 1 message non lu' : ''}`);
+  }
+  if(sessionStorage.getItem('msn-unread')) unread(true);
+  function plan(next){
+    if(rings()>=3) return;
+    sessionStorage.setItem('msn-ring', next);          // gardé si le visiteur change de page
+    setTimeout(ring, Math.max(3000, next - Date.now()));
+  }
+  if(document.getElementById('jeux-list')) plan(+sessionStorage.getItem('msn-ring') || Date.now() + 30_000);
 
   function add(who, text, className=''){
     const box = document.createElement('div');
@@ -714,8 +756,13 @@ function setupMsn(){
       name.textContent = `${who} dit :`; box.append(name);
     }
     const body = document.createElement('p');
-    text.split(/(https?:\/\/\S+\.(?:png|jpe?g|gif))/i).forEach((part,i)=>{
+    text.split(/(https?:\/\/\S+)/i).forEach((part,i)=>{
       if(i%2===0) return body.append(part);
+      if(!/\.(png|jpe?g|gif)$/i.test(part)){
+        const link = document.createElement('a');
+        link.href = link.textContent = part; link.target = '_blank'; link.rel = 'noopener';
+        return body.append(link);
+      }
       const img = document.createElement('img');
       img.alt = ''; img.src = part;
       img.onerror = ()=>{                    // lien bloqué : copie locale, sinon rien
@@ -737,15 +784,20 @@ function setupMsn(){
   }
   async function until(test){ while(!test()) await sleep(500); }
 
+  let messages;
+  function loadMessages(){
+    return messages ??= fetch(new URL('msn/messages.txt', SITE), { cache:'no-cache' }).then(async res=>{
+      if(!res.ok) throw new Error(`messages.txt : ${res.status}`);
+      return (await res.text()).replace(/\r/g,'').split(/^---$/m).slice(1).map(b=>b.trim()).filter(Boolean);
+    }).catch(e=>{ messages = undefined; throw e; });
+  }
   async function talk(){
     let blocks;
-    try {
-      const res = await fetch(new URL('msn/messages.txt', SITE), { cache:'no-cache' });
-      if(!res.ok) throw new Error(`messages.txt : ${res.status}`);
-      blocks = (await res.text()).replace(/\r/g,'').split(/^---$/m).slice(1).map(b=>b.trim()).filter(Boolean);
-    } catch(e){ console.warn(e); return; }
-    const [intro, ...jokes] = blocks;
-    for(const line of intro.split('\n')){ await say(line); await sleep(700); }
+    try { blocks = await loadMessages(); }
+    catch(e){ console.warn(e); return; }
+    const [intro, ...jokes] = blocks, lines = intro.split('\n');
+    if(rings()) add('Tathan', lines.shift());   // ça a sonné : il attend déjà
+    for(const line of lines){ await say(line); await sleep(700); }
     quietSince = Date.now();
     let deck = [];
     while(jokes.length){
@@ -763,7 +815,7 @@ function setupMsn(){
   }
 
   tray.addEventListener('click', ()=>{
-    tray.classList.remove('ring');
+    tray.classList.remove('ring'); unread(false);
     openPopup('win-msn');
     if(!started){ started = true; talk(); }
   });
@@ -838,6 +890,7 @@ pour éviter d'endommager votre backlog.</p>
 }
 
 /* ───────── Boot everything ───────── */
+addTaskbar();
 /* Les pages des jeux préparent leur fenêtre elles-mêmes */
 if(document.getElementById('jeux-list')){
   document.querySelectorAll('.xp-window').forEach(setupWindow);
@@ -848,8 +901,9 @@ if(document.getElementById('jeux-list')){
   setupJeuxSearch();
   setupSuggestions();
   setupKits();
-  setupMsn();
   updateSeparator();
 }
+else setupWindow(document.getElementById('win-msn'));
 if(document.getElementById('kit')) setupKitPage();
+setupMsn();
 setupKonami();
