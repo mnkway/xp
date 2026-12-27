@@ -258,7 +258,6 @@ avatarWrapper?.addEventListener('mouseleave', ()=>{
 const primaryCards = document.querySelectorAll('.links.primary .link-card');
 primaryCards.forEach(c=>{
   c.addEventListener('click', goToLink);
-  c.querySelector('.menu').addEventListener('click', e=>e.stopPropagation());
 });
 
 function openPopup(id){
@@ -302,9 +301,8 @@ function autoLoadJeux(){
     const card  = document.createElement('div');
     card.className    ='link-card';
     card.dataset.link =`jeux/${slug}`;
-    card.innerHTML    =`<span class="text">${label}</span><span class="menu">⋮</span>`;
+    card.innerHTML    =`<span class="text">${label}</span>`;
     card.addEventListener('click',goToLink);
-    card.querySelector('.menu').addEventListener('click',e=>e.stopPropagation());
     c.appendChild(card);
   });
 }
