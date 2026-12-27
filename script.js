@@ -1,5 +1,5 @@
 let zTop = 1000;
-const POPUPS = ['win-pc', 'win-insta', 'win-suggest'];
+const POPUPS = ['win-pc', 'win-insta', 'win-suggest', 'win-kits'];
 
 /* URL du serveur de votes (dossier worker/). Vide = la boîte à suggestions reste cachée. */
 const SUGGEST_API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://mnkway-suggestions.gogeto2000.workers.dev';
@@ -70,12 +70,51 @@ function setupWindow(win) {
   const btnClose = win.querySelector('.close');
   const titlebar = win.querySelector('.titlebar');
 
-  function bringToFront() { win.style.zIndex = ++zTop; }
+  const isPopup  = POPUPS.includes(win.id);
+  let task;                                  // bouton dans la barre des tâches
+
+  /* Comme sous XP : la fenêtre cliquée passe devant, les autres restent ouvertes derrière.
+     Les grandes fenêtres de la page avancent ensemble, sinon une petite se glisse entre elles. */
+  function bringToFront() {
+    if(!isPopup){
+      zTop++;
+      document.querySelectorAll('.xp-window').forEach(w=>{ if(!POPUPS.includes(w.id)) w.style.zIndex = zTop; });
+    }
+    win.style.zIndex = ++zTop;
+    markTasks();
+  }
+  const isFront  = () => win.style.display!=='none' && +win.style.zIndex===zTop;
+  function markTasks(){
+    document.querySelectorAll('.taskbar-btn').forEach(b=>b.classList.toggle('active', b.isFront()));
+  }
+  function minimize(){ win.style.display='none'; addTask(); markTasks(); updateSeparator(); }
+  function addTask(){
+    if(task) return;
+    let tb=document.getElementById('taskbar');
+    if(!tb){                                 // pas de barre des tâches sur les pages des jeux
+      tb=document.createElement('div');
+      tb.id=tb.className='taskbar';
+      document.body.append(tb);
+    }
+    task=document.createElement('button');
+    task.className='taskbar-btn';
+    task.textContent=win.dataset.title || 'Fenêtre';
+    task.isFront=isFront;
+    task.addEventListener('click',()=>{
+      if(isFront()) return minimize();
+      win.style.display='';
+      if(!isPopup) removeTask();             // les petites gardent leur bouton tant qu'elles sont ouvertes
+      bringToFront(); updateSeparator();
+    });
+    tb.append(task);
+  }
+  function removeTask(){ task?.remove(); task=undefined; }
+  win.addTask = addTask;
   win.addEventListener('mousedown', bringToFront);
   win.bringToFront = bringToFront;
 
   /* DRAG for popup windows */
-  if (POPUPS.includes(win.id)) {
+  if (isPopup) {
     let isDragging=false, offsetX=0, offsetY=0;
     titlebar.addEventListener('mousedown', e=>{
       if (e.button!==0||win.classList.contains('maximized')) return;
@@ -135,28 +174,11 @@ function setupWindow(win) {
     win.classList.toggle('maximized');
     bringToFront();
   });
-  btnMin.addEventListener('click', e=>{
-    e.stopPropagation();
-    win.style.display='none';
-    let tb=document.getElementById('taskbar');
-    if(!tb){                                 // pas de barre des tâches sur les pages des jeux
-      tb=document.createElement('div');
-      tb.id=tb.className='taskbar';
-      document.body.append(tb);
-    }
-    const btn=document.createElement('button');
-    btn.className='taskbar-btn';
-    btn.textContent=win.dataset.title || 'Fenêtre';
-    btn.addEventListener('click',()=>{
-      win.style.display=''; win.bringToFront();
-      btn.remove(); updateSeparator();
-    });
-    tb.appendChild(btn);
-    updateSeparator();
-  });
+  btnMin.addEventListener('click', e=>{ e.stopPropagation(); minimize(); });
   btnClose.addEventListener('click', e=>{
     e.stopPropagation();
-    if(POPUPS.includes(win.id)) win.style.display='none';
+    removeTask();
+    if(isPopup) win.style.display='none';
     else win.remove();
     updateSeparator();
   });
@@ -226,7 +248,7 @@ primaryCards.forEach(c=>{
 function openPopup(id){
   const win=document.getElementById(id);
   win.classList.remove('maximized');
-  win.style.display=''; win.bringToFront();
+  win.style.display=''; win.addTask(); win.bringToFront();
   win.style.position='fixed'; win.style.transition='none';
   updateSeparator();
   requestAnimationFrame(()=>{
@@ -240,6 +262,7 @@ function goToLink(){
   const dest=this.dataset.link;
   if(dest==='mon-pc') return openPopup('win-pc');
   if(dest==='insta')  return openPopup('win-insta');
+  if(dest==='model-kits') return openPopup('win-kits');
   const urlMap = {
     twitter:'https://x.com/MNKway_',
     'chaine-vod':'https://www.youtube.com/@mnkway/featured',
@@ -479,6 +502,166 @@ function setupSuggestions(){
   });
 }
 
+/* ───────── Model kits : tout vient de model-kits/kits.txt ───────── */
+const KITS = new URL('model-kits/', document.querySelector('script[src$="script.js"]').src);
+const KIT_TYPES = { EG:'Entry Grade', HG:'High Grade', RG:'Real Grade', MG:'Master Grade', PG:'Perfect Grade', SD:'Super Deformed' };
+
+async function loadKits(){
+  const res = await fetch(new URL('kits.txt', KITS), { cache:'no-cache' });
+  if(!res.ok) throw new Error(`kits.txt : ${res.status}`);
+  /* un bloc commence à chaque ligne « Nom: » ; ce qui précède est le mode d'emploi */
+  return (await res.text()).replace(/\r/g,'').split(/^(?=Nom\s*:)/mi).filter(b=>/^Nom\s*:/i.test(b)).map(block=>{
+    const [head, ...text] = block.split(/^Texte\s*:/mi);
+    const field = name => head.match(new RegExp(`^${name}[ \\t]*:(.*)$`,'mi'))?.[1].trim() || '';
+    const name = field('Nom'), type = field('Type').toUpperCase(), icon = field('Ic[oô]ne');
+    return {
+      name, type, text:text.join('Texte:').trim(),
+      file:type ? `${name}.${type.toLowerCase()}` : name,
+      icon:/^(none|aucune)?$/i.test(icon) ? 'gundam' : icon.replace(/\.png$/i,''),
+      photos:parseInt(field('Photos')) || 0
+    };
+  }).filter(kit=>kit.name);
+}
+function kitIcon(img, kit){
+  const src = name => new URL(`icones/${encodeURIComponent(name)}.png`, KITS).href;
+  img.onerror = ()=>{ img.onerror = null; img.src = src('gundam'); };
+  img.src = src(kit.icon);
+}
+
+/* La fenêtre dossier */
+async function setupKits(){
+  const files  = document.getElementById('kits-files');
+  const search = document.getElementById('kits-search');
+  const type   = document.getElementById('kits-type');
+  const status = document.getElementById('kits-status');
+  let touch    = matchMedia('(pointer: coarse)').matches;   // puis selon le dernier geste
+  let kits;
+  if(location.hash==='#model-kits') openPopup('win-kits');
+  try { kits = await loadKits(); }
+  catch(e){ console.warn(e); status.textContent = 'Le dossier est illisible, réessaie plus tard.'; return; }
+
+  const items = kits.sort((a,b)=>a.file.localeCompare(b.file,'fr',{numeric:true})).map(kit=>{
+    const btn = document.createElement('button'), img = document.createElement('img'), name = document.createElement('span');
+    btn.type = 'button'; btn.className = 'kit-file'; btn.setAttribute('role','option');
+    img.alt = ''; kitIcon(img, kit);
+    name.textContent = kit.file;
+    btn.append(img, name);
+    const open = ()=>{ location.href = new URL(`kit.html?kit=${encodeURIComponent(kit.file)}`, KITS); };
+    btn.addEventListener('focus', ()=>select(btn));
+    /* souris : double-clic ; au doigt : toucher une fois pour choisir, une autre pour ouvrir */
+    let ready = false;
+    btn.addEventListener('pointerdown', e=>{ touch = e.pointerType==='touch'; ready = btn.classList.contains('selected'); });
+    btn.addEventListener('click', ()=>{ btn.focus(); select(btn); if(touch && ready) open(); });
+    btn.addEventListener('dblclick', open);
+    btn.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); open(); } });
+    return Object.assign(btn, { kit });
+  });
+  files.append(...items);
+  const shown = () => items.filter(i=>!i.hidden);
+
+  function select(btn){
+    items.forEach(i=>{
+      i.classList.toggle('selected', i===btn); i.setAttribute('aria-selected', i===btn);
+      i.tabIndex = i===btn ? 0 : -1;
+    });
+    const n = shown().length;
+    if(!btn && n) shown()[0].tabIndex = 0;
+    status.textContent = btn ? `${btn.kit.file} : ${touch ? 'touche encore' : 'double-clique'} pour ouvrir`
+      : n ? `${n} objet${n>1?'s':''}` : 'Aucun kit trouvé.';
+  }
+  function filter(){
+    const text = toKey(search.value);
+    items.forEach(i=>{ i.hidden = !toKey(i.kit.file).includes(text) || (type.value && i.kit.type!==type.value); });
+    select();
+  }
+  [...new Set(kits.map(k=>k.type).filter(Boolean))].sort().forEach(t=>
+    type.add(new Option(KIT_TYPES[t] ? `${t} (${KIT_TYPES[t]})` : t, t)));
+  search.addEventListener('input', filter);
+  type.addEventListener('change', filter);
+  search.addEventListener('keydown', e=>{
+    if(e.key!=='Enter' && e.key!=='ArrowDown') return;
+    e.preventDefault(); shown()[0]?.focus();
+  });
+  files.addEventListener('click', e=>{ if(e.target===files) select(); });
+  files.addEventListener('keydown', e=>{
+    const list = shown(), at = list.indexOf(document.activeElement);
+    if(at<0) return;
+    const cols = list.filter(i=>i.offsetTop===list[0].offsetTop).length;
+    const step = { ArrowRight:1, ArrowLeft:-1, ArrowDown:cols, ArrowUp:-cols }[e.key];
+    if(!step) return;
+    e.preventDefault(); list[at+step]?.focus();
+  });
+  filter();
+}
+
+/* La page d'un kit : visionneuse + texte */
+async function setupKitPage(){
+  const win = document.getElementById('kit'), $ = s => win.querySelector(s);
+  setupWindow(win);
+  const back = e=>{ e.stopImmediatePropagation(); location.href = '../index.html#model-kits'; };
+  $('.back').addEventListener('click', back, true);
+  $('.close').addEventListener('click', back, true);
+
+  let kit;
+  try { kit = (await loadKits()).find(k=>k.file===new URLSearchParams(location.search).get('kit')); }
+  catch(e){ console.warn(e); }
+  if(!kit){
+    $('.kit-viewer').remove(); $('.kit-icon').remove();
+    $('h1').textContent = 'Fichier introuvable';
+    $('.kit-text').textContent = "Ce model kit n'existe pas, ou plus. La flèche en haut à gauche ramène au dossier.";
+    return;
+  }
+  document.title = `${kit.file} – Mnkway`;
+  win.dataset.title = $('.title-text').textContent = kit.file;
+  $('h1').textContent = kit.name;
+  $('.kit-type').textContent = [kit.type, KIT_TYPES[kit.type]].filter(Boolean).join(' · ');
+  kitIcon($('.kit-icon'), kit);
+  if(kit.text) $('.kit-text').append(...kit.text.split(/\n+/).map(line=>{
+    const p = document.createElement('p'); p.textContent = line; return p;
+  }));
+  else $('.kit-text').remove();
+  if(!kit.photos){ $('.kit-viewer').remove(); return; }
+
+  const zoom = document.querySelector('.kit-zoom'), photo = $('.kit-photo img'), strip = $('.kit-strip');
+  const srcs = Array.from({ length:kit.photos }, (_,i)=>new URL(`${encodeURIComponent(kit.file)}/${i+1}.jpg`, KITS).href);
+  let now = 0;
+  const thumbs = srcs.map((src,i)=>{
+    const btn = document.createElement('button'), img = document.createElement('img');
+    btn.type = 'button'; btn.setAttribute('aria-label', `Photo ${i+1}`);
+    img.alt = ''; img.src = src; btn.append(img);
+    btn.addEventListener('click', ()=>show(i));
+    return btn;
+  });
+  strip.append(...thumbs);
+  function show(i){
+    now = (i+srcs.length) % srcs.length;
+    photo.src = zoom.firstElementChild.src = srcs[now];
+    photo.alt = zoom.firstElementChild.alt = `${kit.name}, photo ${now+1}`;
+    $('#kit-count').textContent = `${now+1} / ${srcs.length}`;
+    thumbs.forEach((t,n)=>t.classList.toggle('selected', n===now));
+    const t = thumbs[now];                   // ne fait défiler que la bande, pas la page
+    strip.scrollLeft = t.offsetLeft - (strip.clientWidth - t.offsetWidth)/2;
+  }
+  $('#kit-prev').addEventListener('click', ()=>show(now-1));
+  $('#kit-next').addEventListener('click', ()=>show(now+1));
+  document.addEventListener('keydown', e=>{
+    if(e.key==='ArrowLeft') show(now-1);
+    if(e.key==='ArrowRight') show(now+1);
+  });
+  /* glisser du doigt = photo suivante / précédente */
+  let startX = 0;
+  [$('.kit-photo'), zoom].forEach(el=>{
+    el.addEventListener('touchstart', e=>{ startX = e.touches.length===1 ? e.touches[0].clientX : NaN; }, { passive:true });
+    el.addEventListener('touchend', e=>{
+      const dx = e.changedTouches[0].clientX - startX;
+      if(Math.abs(dx)>40) show(now + (dx<0 ? 1 : -1));
+    });
+  });
+  $('.kit-photo').addEventListener('click', ()=>zoom.showModal());
+  zoom.addEventListener('click', ()=>zoom.close());
+  show(0);
+}
+
 /* ───────── Konami code ───────── */
 function setupKonami(){
   const code = ['arrowup','arrowup','arrowdown','arrowdown',
@@ -530,6 +713,8 @@ if(document.getElementById('jeux-list')){
   autoLoadJeux();
   setupJeuxSearch();
   setupSuggestions();
+  setupKits();
   updateSeparator();
 }
+if(document.getElementById('kit')) setupKitPage();
 setupKonami();

@@ -469,6 +469,7 @@ img[src*="twitchoff"] {
 .controls, .titlebar .control-btn { flex-shrink: 0; }
 .window-content, #win-links .window-content { padding: 2rem clamp(1rem, 7vw, 6rem); }
 #win-pc .window-content, #win-insta .window-content, #win-suggest .window-content { padding: 1rem; }
+#win-kits .window-content { padding: .5rem; }
 
 /* !important : passe devant la position écrite par le script (ouverture, déplacement) */
 .xp-window.maximized {
@@ -476,8 +477,8 @@ img[src*="twitchoff"] {
   width: auto !important; height: auto !important; max-width: none !important; margin: 0 !important;
 }
 /* une petite fenêtre ne dépasse jamais de l'écran */
-#win-pc, #win-insta, #win-suggest { max-width: calc(100vw - 16px); }
-:is(#win-pc, #win-insta, #win-suggest):not(.maximized) .window-content { height: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
+#win-pc, #win-insta, #win-suggest, #win-kits { max-width: calc(100vw - 16px); }
+:is(#win-pc, #win-insta, #win-suggest, #win-kits):not(.maximized) .window-content { height: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
 #win-suggest.maximized .piles { max-height: none; grid-template-columns: repeat(auto-fit, 105px); justify-content: center; }
 
 /* pages des jeux */
@@ -509,3 +510,73 @@ img[src*="twitchoff"] {
   #game-search, #suggest-open { width: 100%; }
   .link-card { padding: 1rem 2rem; }
 }
+
+/* ========== Model kits : le dossier ========== */
+#win-kits { width: 560px; }
+#win-kits .titlebar { cursor: move; }
+#win-kits .window-content { display: flex; flex-direction: column; gap: .5rem; }
+.kits-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; color: #000080; }
+.kits-bar input, .kits-bar select {
+  padding: 3px 6px; font: 1rem Tahoma, Geneva, sans-serif; color: #000080;
+  background: #fff; border: 1px solid #7f9db9; border-radius: 0;
+}
+.kits-bar input { flex: 1 1 200px; min-width: 0; }
+.kits-files {
+  position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: 124px;
+  align-content: start; gap: 4px; height: 300px; padding: 8px; overflow: auto; background: #fff; border: 2px inset #a0c4f0;
+}
+#win-kits.maximized .kits-files { flex: 1; height: auto; min-height: 0; }
+.kit-file {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 6px 2px;
+  font: .85rem/1.25 Tahoma, Geneva, sans-serif; color: #000; background: none; border: 0; outline: 0; cursor: default;
+  user-select: none; touch-action: manipulation;
+}
+.kit-file[hidden] { display: none; }
+.kit-file img { width: 64px; height: 64px; flex-shrink: 0; object-fit: contain; image-rendering: pixelated; }
+.kit-file span {                              /* deux lignes puis « … », comme sous XP */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  max-width: 100%; padding: 0 3px; overflow: hidden; overflow-wrap: anywhere;
+}
+.kit-file:hover span { text-decoration: underline; }
+.kit-file.selected { z-index: 1; }            /* le nom complet passe par-dessus les voisins */
+.kit-file.selected span { display: block; flex-shrink: 0; overflow: visible; background: #316ac5; color: #fff; outline: 1px dotted #fff; outline-offset: -1px; }
+.kit-file.selected img { filter: brightness(.75) sepia(1) hue-rotate(180deg) saturate(2.5); }
+.kits-status { padding: 2px 6px; font-size: .85rem; color: #000080; background: #e5ecf9; border: 1px inset #a0c4f0; overflow-wrap: anywhere; }
+
+/* ========== Model kits : la page d'un kit ========== */
+.kit-window .title-text { margin-right: auto; }
+.kit-window .control-btn.back { background: #3a6ea5; }
+.kit-window .control-btn.back::before { content: '←'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 13px; line-height: 1; color: #fff; }
+.kit-window .window-content { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; padding: 1rem; }
+.kit-viewer { padding: .75rem; background: #e5ecf9; border: 2px solid #0f4d92; border-radius: 4px; }
+.kit-photo { display: block; width: 100%; height: min(62vh, 640px); padding: 6px; background: #fff; border: 2px inset #a0c4f0; cursor: zoom-in; touch-action: pan-y pinch-zoom; }
+.kit-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.kit-nav { display: flex; justify-content: center; align-items: center; gap: 1rem; margin: .6rem 0; color: #000080; }
+.xp-btn { min-width: 44px; padding: 4px 12px; font: 1rem Tahoma, Geneva, sans-serif; color: #000080; background: #c3d9ff; border: 2px outset #a0c4f0; border-radius: 4px; cursor: pointer; }
+.xp-btn:active { border-style: inset; }
+.kit-strip { position: relative; display: flex; gap: 6px; padding: 6px; overflow-x: auto; background: #fff; border: 2px inset #a0c4f0; }
+.kit-strip button { flex: 0 0 72px; height: 72px; padding: 3px; background: #fff; border: 1px solid #aca899; cursor: pointer; }
+.kit-strip button:first-child { margin-left: auto; }
+.kit-strip button:last-child { margin-right: auto; }
+.kit-strip button.selected { background: #316ac5; border-color: #316ac5; }
+.kit-strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kit-article { padding: 1rem; background: #e5ecf9; border: 2px solid #0f4d92; border-radius: 4px; }
+.kit-article:only-child { grid-column: 1 / -1; }
+.kit-article header { display: flex; align-items: center; gap: .75rem; }
+.kit-icon { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+.kit-article h1 { font: 1.3rem/1.35 "Press Start 2P", cursive; letter-spacing: -1px; overflow-wrap: anywhere; }
+.kit-type { margin-top: .35rem; color: #000080; }
+.kit-text { margin-top: 1rem; padding: 1rem; line-height: 1.6; background: #fff; border: 2px inset #c0c0c0; overflow-wrap: anywhere; }
+.kit-text p + p { margin-top: .9rem; }
+.kit-zoom { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; padding: 8px; border: 0; background: rgba(0,0,0,.88); cursor: zoom-out; }
+.kit-zoom img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+@media (max-width:767px){
+  .kit-window .window-content { grid-template-columns: minmax(0, 1fr); padding: .75rem; gap: .75rem; }
+  .kit-photo { height: min(58vh, 90vw); }
+  .kit-article h1 { font-size: 1.05rem; }
+}
+
+/* barre des tâches : fenêtre au premier plan = bouton enfoncé */
+.taskbar-btn { min-width: 0; }
+.taskbar-btn.active { background: #e5ecf9; border-style: inset; font-weight: bold; }

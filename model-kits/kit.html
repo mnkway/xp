@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Model kit – Mnkway</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Une seule page pour tous les kits : le contenu vient de kits.txt -->
+  <div class="container">
+    <div class="xp-window kit-window" id="kit" data-title="Model kit">
+      <div class="titlebar">
+        <button class="control-btn back" aria-label="Retour aux model kits"></button>
+        <span class="title-text">Model kit</span>
+        <div class="controls">
+          <button class="control-btn minimize" aria-label="Minimiser"></button>
+          <button class="control-btn maximize" aria-label="Maximiser"></button>
+          <button class="control-btn close"    aria-label="Fermer"></button>
+        </div>
+      </div>
+      <div class="window-content">
+        <div class="kit-viewer">
+          <button type="button" class="kit-photo" aria-label="Agrandir la photo"><img alt=""></button>
+          <div class="kit-nav">
+            <button type="button" class="xp-btn" id="kit-prev" aria-label="Photo précédente">◄</button>
+            <span id="kit-count" role="status"></span>
+            <button type="button" class="xp-btn" id="kit-next" aria-label="Photo suivante">►</button>
+          </div>
+          <div class="kit-strip"></div>
+        </div>
+        <article class="kit-article">
+          <header>
+            <img class="kit-icon" alt="">
+            <div><h1></h1><p class="kit-type"></p></div>
+          </header>
+          <div class="kit-text"></div>
+        </article>
+      </div>
+    </div>
+  </div>
+  <dialog class="kit-zoom" aria-label="Photo en grand"><img alt=""></dialog>
+  <script src="../script.js"></script>
+</body>
+</html>

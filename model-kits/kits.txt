@@ -1,0 +1,15 @@
+POUR AJOUTER UN MODEL KIT
+1. Copier un bloc ci-dessous (de "Nom:" jusqu'à la fin du texte) et le remplir.
+2. Créer ici un dossier nommé comme dans la fenêtre, nom.type en minuscules
+   pour le type (exemple : "Red Gundam.hg"), avec les photos 1.jpg, 2.jpg, 3.jpg...
+Icone: vide = l'icône Gundam. Sinon le nom d'une image .png du dossier "icones".
+Photos: le nombre de photos.  Texte: facultatif.
+
+Nom:Red Gundam
+Type:HG
+Icone:
+Photos:8
+Texte:
+Le HG red gundam est une variante de du white gundam, un kit assez détaillé et très expresssif, des super articulations et de bons accessoires avec le boulet et les gros funnels qui permettent de donner beaucoup de caractere au kit et de le poser de tres nombreuses manière
+le kit m'a pris entre 4 et 5h mais a ça se rajoute un peu de color correction pour coller au boxart, le kit n'etant pas particulierement accurate en oob.
+pas enormement de modifications necessaire mais le peu apportée et un peu de panel line suffisent a le sublime.
