@@ -424,11 +424,23 @@ img[src*="twitchoff"] {
   padding: 4px; background: none; border: 1px solid transparent; cursor: pointer;
   font: .85rem Tahoma, Geneva, sans-serif; color: #000080; overflow-wrap: anywhere;
 }
+.pile.mine { background: #e5ecf9; border: 1px solid #7f9db9; }
 .pile:hover, .pile:focus-visible { background: #e5ecf9; border: 1px dotted #000080; }
+.pile-name { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pile-name.scroll { text-overflow: clip; }
+.pile-name.scroll span { display: inline-block; animation: pile-name var(--time) linear infinite alternate; }
+@keyframes pile-name { 0%, 25% { transform: none; } 75%, 100% { transform: translateX(var(--extra)); } }
 .stack { position: relative; display: block; width: 70px; height: 90px; }
 .stack i {
   position: absolute; width: 60px; height: 30px; image-rendering: pixelated;
   background: url(images/xp/sheet.png) 0 0/100% 100%;
+}
+.stack i.drop { animation: sheet-drop .6s steps(12) backwards; }
+@keyframes sheet-drop {                       /* la feuille plane puis se pose */
+  0%   { transform: translate(8px, -56px); opacity: 0; }
+  35%  { transform: translate(-6px, -34px); opacity: 1; }
+  70%  { transform: translate(4px, -12px); }
+  100% { transform: none; }
 }
 .stack i:last-child { background-image: url(images/xp/sheet-top.png); }
 
@@ -445,4 +457,7 @@ img[src*="twitchoff"] {
 }
 @media (prefers-reduced-motion: reduce){
   .env-letter, .env-flap { transition: none !important; }
+  .stack i.drop { animation: none; }
+  .pile-name.scroll { text-overflow: ellipsis; }
+  .pile-name.scroll span { display: inline; animation: none; }
 }

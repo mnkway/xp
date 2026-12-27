@@ -321,7 +321,6 @@ function setupSuggestions(){
   const message  = document.getElementById('suggest-message');
   const toggle   = document.getElementById('suggest-toggle');
   const ERRORS   = {
-    limit:  'Doucement ! Reviens demain pour voter encore.',
     invalid:'Ce jeu ne passe pas.',
     robot:  'Tu ressembles à un robot, réessaie.'
   };
@@ -332,6 +331,7 @@ function setupSuggestions(){
   async function api(options){
     const res  = await fetch(SUGGEST_API, { signal:AbortSignal.timeout(8000), ...options });
     const data = await res.json();
+    if(data.error==='limit') return data;
     if(!res.ok) throw new Error(ERRORS[data.error] || '');
     return data;
   }
@@ -341,6 +341,11 @@ function setupSuggestions(){
     return img;
   };
   const say = (text, type='info') => message.replaceChildren(...(text ? [icon(type), text] : []));
+  /* « 45 h », ou « 20 min » pour la dernière heure */
+  const delay = ms => ms>3_600_000 ? `${Math.ceil(ms/3_600_000)} h` : `${Math.max(1, Math.ceil(ms/60_000))} min`;
+  const votesLeft = ({ left, wait }) => left
+    ? `Il te reste ${left} vote${left>1?'s':''}.`
+    : `Tes 3 votes sont utilisés : prochain vote dans ${delay(wait)}, ou retires-en un.`;
   const oops = e => say(Object.values(ERRORS).includes(e.message)
     ? e.message : 'La boîte est coincée, réessaie plus tard.', 'warning');
 
@@ -354,19 +359,21 @@ function setupSuggestions(){
   function showPiles(show){
     piles.hidden = !show;
     envelope.hidden = show;
+    scrollLongNames();
     toggle.replaceChildren(icon(show ? 'write' : 'pages'), show ? 'Écrire une suggestion' : 'Voir les suggestions');
   }
 
   /* Plus il y a de votes, plus le tas de papier est haut */
-  function render(list){
+  function render(list, dropped){            // dropped : jeu dont la dernière feuille tombe
     const total = list.reduce((n,g)=>n+g.votes, 0);
     const max   = Math.max(12, ...list.map(g=>g.votes));
-    piles.replaceChildren(...list.map(({id,label,votes})=>{
+    piles.replaceChildren(...list.map(({id,label,votes,mine})=>{
       const pile  = document.createElement('button');
       const stack = document.createElement('span');
       const name  = document.createElement('span');
       const count = document.createElement('small');
-      pile.type = 'button'; pile.className = 'pile'; pile.title = 'Voter pour ce jeu';
+      pile.type = 'button'; pile.className = 'pile'; pile.classList.toggle('mine', mine); pile.setAttribute('aria-pressed', mine);
+      pile.title = `${mine ? 'Retirer mon vote pour' : 'Voter pour'} ${label}`;
       stack.className = 'stack';
       for(let i=0; i<Math.ceil(votes/max*12); i++){
         const sheet = document.createElement('i');
@@ -374,25 +381,40 @@ function setupSuggestions(){
         sheet.style.left   = `${6+((i*37)%5-2)*2}px`;   // pile un peu de travers
         stack.append(sheet);
       }
-      name.textContent  = label;
-      count.textContent = `${votes} vote${votes>1?'s':''} · ${Math.round(votes/total*100)} %`;
+      const text  = document.createElement('span');
+      if(id===dropped) stack.lastChild.classList.add('drop');
+      name.className = 'pile-name'; text.textContent = label; name.append(text);
+      count.textContent = `${mine?'✓ ':''}${votes} vote${votes>1?'s':''} · ${Math.round(votes/total*100)} %`;
       pile.append(stack, name, count);
-      pile.addEventListener('click', ()=>vote(id));
+      pile.addEventListener('click', ()=>vote(id, mine));
       return pile;
     }));
     if(!list.length) piles.textContent = 'Aucune suggestion pour le moment.';
+    scrollLongNames();
+  }
+  /* Un titre = une ligne ; s'il dépasse, il défile doucement (mesurable seulement si visible) */
+  function scrollLongNames(){
+    if(piles.hidden) return;
+    piles.querySelectorAll('.pile-name').forEach(name=>{
+      const extra = name.scrollWidth - name.clientWidth;
+      if(extra<=0) return;
+      name.style.setProperty('--extra', `${-extra}px`);
+      name.style.setProperty('--time',  `${3+extra/15}s`);
+      name.classList.add('scroll');
+    });
   }
 
-  async function vote(id){
+  async function vote(id, remove=false){
     if(busy) return false;
     busy = true; say('Un instant…');
     try {
-      const { added, suggestions } = await api({
+      const data = await api({
         method:'POST', headers:{'content-type':'application/json'},
-        body:JSON.stringify({ id, token:await humanToken(human) })
+        body:JSON.stringify(remove ? { id, remove } : { id, token:await humanToken(human) })
       });
-      render(suggestions);
-      say(added ? 'Vote ajouté sur la pile !' : 'Tu as déjà voté pour ce jeu.');
+      render(data.suggestions, data.added && id);
+      if(data.error){ say(votesLeft(data), 'warning'); return false; }
+      say((remove ? 'Vote retiré. ' : data.added ? 'Vote ajouté ! ' : 'Tu as déjà voté pour ce jeu. ') + votesLeft(data));
       return true;
     } catch(e){ oops(e); return false; }
     finally { busy = false; }
@@ -443,7 +465,7 @@ function setupSuggestions(){
   toggle.addEventListener('click', async ()=>{
     say('');
     if(!piles.hidden){ showPiles(false); openEnvelope(false); return; }
-    try { render((await api()).suggestions); showPiles(true); }
+    try { const data = await api(); render(data.suggestions); showPiles(true); say(votesLeft(data)); }
     catch(e){ oops(e); }
   });
 }
