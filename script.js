@@ -1,8 +1,11 @@
 let zTop = 1000;
-const POPUPS = ['win-pc', 'win-insta', 'win-suggest', 'win-kits'];
+const POPUPS = ['win-pc', 'win-insta', 'win-suggest', 'win-kits', 'win-msn'];
+const SITE = new URL('.', document.querySelector('script[src$="script.js"]').src);
 
 /* URL du serveur de votes (dossier worker/). Vide = la boîte à suggestions reste cachée. */
 const SUGGEST_API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://mnkway-suggestions.gogeto2000.workers.dev';
+/* Serveur qui transforme un message MSN en e-mail (dossier worker-msn/) */
+const MSN_API = location.hostname === 'localhost' ? 'http://localhost:8788' : 'https://mnkway-msn.gogeto2000.workers.dev';
 /* Clé publique Turnstile (anti-robots). En local : clé de test officielle de Cloudflare. */
 const TURNSTILE_KEY = location.hostname === 'localhost' ? '1x00000000000000000000AA' : '0x4AAAAAAHDMqgt0DZk3L3pM';
 
@@ -71,6 +74,13 @@ function setupWindow(win) {
   const titlebar = win.querySelector('.titlebar');
 
   const isPopup  = POPUPS.includes(win.id);
+  const xpIcon   = ()=>{                     // le même dans le titre et la barre des tâches
+    const img = document.createElement('img');
+    img.className = 'xp-icon'; img.alt = '';
+    img.src = new URL(`images/xp/${win.dataset.icon || 'game'}.png`, SITE).href;
+    return img;
+  };
+  titlebar.querySelector('.title-text').before(xpIcon());
   let task;                                  // bouton dans la barre des tâches
 
   /* Comme sous XP : la fenêtre cliquée passe devant, les autres restent ouvertes derrière.
@@ -85,7 +95,10 @@ function setupWindow(win) {
   }
   const isFront  = () => win.style.display!=='none' && +win.style.zIndex===zTop;
   function markTasks(){
-    document.querySelectorAll('.taskbar-btn').forEach(b=>b.classList.toggle('active', b.isFront()));
+    document.querySelectorAll('.taskbar-btn').forEach(b=>{
+      b.classList.toggle('active', b.isFront());
+      if(b.isFront()) b.classList.remove('alert');
+    });
   }
   function minimize(){ win.style.display='none'; addTask(); markTasks(); updateSeparator(); }
   function addTask(){
@@ -98,7 +111,9 @@ function setupWindow(win) {
     }
     task=document.createElement('button');
     task.className='taskbar-btn';
-    task.textContent=win.dataset.title || 'Fenêtre';
+    const label=document.createElement('span');
+    label.textContent=task.title=win.dataset.title || 'Fenêtre';
+    task.append(xpIcon(), label);
     task.isFront=isFront;
     task.addEventListener('click',()=>{
       if(isFront()) return minimize();
@@ -110,6 +125,8 @@ function setupWindow(win) {
   }
   function removeTask(){ task?.remove(); task=undefined; }
   win.addTask = addTask;
+  win.isOpen  = () => !!task;                // ouverte, même réduite
+  win.alert   = () => { if(!isFront()) task?.classList.add('alert'); };   // clignote en orange
   win.addEventListener('mousedown', bringToFront);
   win.bringToFront = bringToFront;
 
@@ -503,7 +520,7 @@ function setupSuggestions(){
 }
 
 /* ───────── Model kits : tout vient de model-kits/kits.txt ───────── */
-const KITS = new URL('model-kits/', document.querySelector('script[src$="script.js"]').src);
+const KITS = new URL('model-kits/', SITE);
 const KIT_TYPES = { EG:'Entry Grade', HG:'High Grade', RG:'Real Grade', MG:'Master Grade', PG:'Perfect Grade', SD:'Super Deformed' };
 
 async function loadKits(){
@@ -662,6 +679,123 @@ async function setupKitPage(){
   show(0);
 }
 
+/* ───────── MSN : Tathan écrit tout seul (msn/messages.txt), les réponses partent par e-mail ───────── */
+function setupMsn(){
+  const win    = document.getElementById('win-msn');
+  const tray   = document.getElementById('msn-open');
+  const log    = document.getElementById('msn-log');
+  const typing = document.getElementById('msn-typing');
+  const form   = document.getElementById('msn-form');
+  const { message, email } = form.elements;
+  const send   = form.querySelector('button');
+  const sleep  = ms => new Promise(ok=>setTimeout(ok, ms));
+  const ERRORS = {
+    limit:'Tu as assez écrit pour aujourd\'hui, réessaie demain.',
+    email:'Cette adresse e-mail ne passe pas.',
+    robot:'Tu ressembles à un robot, réessaie.'
+  };
+  let started = false, answered = false, quietSince = 0, patience = 30_000;
+
+  /* L'icône sonne après 30 s, puis de temps en temps tant que la conversation est fermée */
+  function ring(){
+    if(!win.isOpen()){
+      tray.classList.add('ring');
+      setTimeout(()=>tray.classList.remove('ring'), 4000);
+    }
+    setTimeout(ring, 75_000);
+  }
+  setTimeout(ring, 30_000);
+
+  function add(who, text, className=''){
+    const box = document.createElement('div');
+    box.className = `msn-msg ${className}`;
+    if(who){
+      const name = document.createElement('b');
+      name.textContent = `${who} dit :`; box.append(name);
+    }
+    const body = document.createElement('p');
+    text.split(/(https?:\/\/\S+\.(?:png|jpe?g|gif))/i).forEach((part,i)=>{
+      if(i%2===0) return body.append(part);
+      const img = document.createElement('img');
+      img.alt = ''; img.src = part;
+      img.onerror = ()=>{                    // lien bloqué : copie locale, sinon rien
+        img.onerror = ()=>img.remove();
+        img.src = new URL(`msn/${part.split('/').pop()}`, SITE).href;
+      };
+      body.append(img);
+    });
+    box.append(body); log.append(box);
+    log.scrollTop = box.offsetTop - 6;       // un long message se lit depuis le début
+    return box;
+  }
+  async function say(text, fast){
+    typing.textContent = 'Tathan est en train d\'écrire…';
+    await sleep(fast ? 450 : Math.min(4000, 900 + text.length*35));
+    typing.textContent = '';
+    if(!win.isOpen()) await until(win.isOpen);
+    add('Tathan', text); win.alert();
+  }
+  async function until(test){ while(!test()) await sleep(500); }
+
+  async function talk(){
+    let blocks;
+    try {
+      const res = await fetch(new URL('msn/messages.txt', SITE), { cache:'no-cache' });
+      if(!res.ok) throw new Error(`messages.txt : ${res.status}`);
+      blocks = (await res.text()).replace(/\r/g,'').split(/^---$/m).slice(1).map(b=>b.trim()).filter(Boolean);
+    } catch(e){ console.warn(e); return; }
+    const [intro, ...jokes] = blocks;
+    for(const line of intro.split('\n')){ await say(line); await sleep(700); }
+    quietSince = Date.now();
+    let deck = [];
+    while(jokes.length){
+      await until(()=>answered || (win.isOpen() && !document.hidden && Date.now()-quietSince > patience));
+      if(answered) return;
+      if(!deck.length) deck = jokes.map(j=>[Math.random(), j]).sort((a,b)=>a[0]-b[0]).map(j=>j[1]);
+      const joke = deck.pop(), spam = joke.startsWith('[spam]');
+      for(const text of spam ? joke.split('\n').slice(1) : [joke]){
+        if(answered) return;
+        await say(text, spam);
+      }
+      quietSince = Date.now();
+      patience = Math.min(60_000, 12_000 + Math.random()*13_000 + joke.length*30);   // le temps de lire
+    }
+  }
+
+  tray.addEventListener('click', ()=>{
+    tray.classList.remove('ring');
+    openPopup('win-msn');
+    if(!started){ started = true; talk(); }
+  });
+  form.addEventListener('input', ()=>{ quietSince = Date.now(); patience = 30_000; });
+  message.addEventListener('keydown', e=>{   // Entrée envoie, Maj+Entrée va à la ligne
+    if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); form.requestSubmit(); }
+  });
+  form.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const text = message.value.trim();
+    if(!text || send.disabled) return;
+    answered = true; send.disabled = true;
+    const box = add('Toi', text, 'me'), info = add('', 'Envoi…', 'info');
+    message.value = '';
+    try {
+      const res = await fetch(MSN_API, {
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({ message:text, email:email.value.trim(), token:await humanToken(document.getElementById('msn-human')) }),
+        signal:AbortSignal.timeout(15_000)
+      });
+      const data = await res.json();
+      if(!data.sent) throw new Error(ERRORS[data.error] || '');
+      info.textContent = 'Message envoyé pour de vrai à Tathan, par e-mail.'
+        + (email.value.trim() ? '' : ' Laisse ton e-mail en dessous si tu veux une réponse.');
+    } catch(err){
+      box.classList.add('failed');
+      if(!message.value) message.value = text;
+      info.textContent = Object.values(ERRORS).includes(err.message) ? err.message : 'Le message n\'est pas parti, réessaie plus tard.';
+    } finally { send.disabled = false; }
+  });
+}
+
 /* ───────── Konami code ───────── */
 function setupKonami(){
   const code = ['arrowup','arrowup','arrowdown','arrowdown',
@@ -714,6 +848,7 @@ if(document.getElementById('jeux-list')){
   setupJeuxSearch();
   setupSuggestions();
   setupKits();
+  setupMsn();
   updateSeparator();
 }
 if(document.getElementById('kit')) setupKitPage();

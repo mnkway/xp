@@ -376,7 +376,7 @@ img[src*="twitchoff"] {
 /* ========== Boîte à suggestions ========== */
 /* icônes 16x16 affichées x2, pixels nets */
 .xp-icon { width: 32px; height: 32px; margin-right: 6px; vertical-align: middle; image-rendering: pixelated; }
-.titlebar .xp-icon { width: 16px; height: 16px; vertical-align: -1px; }
+.titlebar .xp-icon, .taskbar-btn .xp-icon { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
 #suggest-open, #suggest-toggle, .env-letter button {
   padding: 2px 10px; font: 1rem Tahoma, Geneva, sans-serif; color: #000080; cursor: pointer;
   background: #e5ecf9; border: 2px outset #a0c4f0; border-radius: 4px;
@@ -465,11 +465,11 @@ img[src*="twitchoff"] {
 /* ========== Mise en page : marges, fenêtres agrandies, téléphone ========== */
 .container { padding-bottom: 42px; }                /* place pour la barre des tâches */
 .titlebar { gap: 8px; }
-.title-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title-text { min-width: 0; margin-right: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .controls, .titlebar .control-btn { flex-shrink: 0; }
 .window-content, #win-links .window-content { padding: 2rem clamp(1rem, 7vw, 6rem); }
 #win-pc .window-content, #win-insta .window-content, #win-suggest .window-content { padding: 1rem; }
-#win-kits .window-content { padding: .5rem; }
+#win-kits .window-content, #win-msn .window-content { padding: .5rem; }
 
 /* !important : passe devant la position écrite par le script (ouverture, déplacement) */
 .xp-window.maximized {
@@ -477,8 +477,8 @@ img[src*="twitchoff"] {
   width: auto !important; height: auto !important; max-width: none !important; margin: 0 !important;
 }
 /* une petite fenêtre ne dépasse jamais de l'écran */
-#win-pc, #win-insta, #win-suggest, #win-kits { max-width: calc(100vw - 16px); }
-:is(#win-pc, #win-insta, #win-suggest, #win-kits):not(.maximized) .window-content { height: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
+#win-pc, #win-insta, #win-suggest, #win-kits, #win-msn { max-width: calc(100vw - 16px); }
+:is(#win-pc, #win-insta, #win-suggest, #win-kits, #win-msn):not(.maximized) .window-content { height: auto; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
 #win-suggest.maximized .piles { max-height: none; grid-template-columns: repeat(auto-fit, 105px); justify-content: center; }
 
 /* pages des jeux */
@@ -577,6 +577,81 @@ img[src*="twitchoff"] {
   .kit-article h1 { font-size: 1.05rem; }
 }
 
-/* barre des tâches : fenêtre au premier plan = bouton enfoncé */
-.taskbar-btn { min-width: 0; }
-.taskbar-btn.active { background: #e5ecf9; border-style: inset; font-weight: bold; }
+/* ========== Barre des tâches façon Windows XP ========== */
+.taskbar {
+  gap: 3px; padding: 0 0 0 6px;
+  background: linear-gradient(#3168d5 0, #4993e6 4%, #2456d4 9%, #245edb 50%, #2663e0 88%, #1941a5 100%);
+}
+.taskbar-btn {
+  display: flex; align-items: center; gap: 6px; flex: 0 1 170px; min-width: 0; height: 32px; padding: 0 8px;
+  font: .8rem Tahoma, Geneva, sans-serif; color: #fff; text-align: left; text-shadow: 1px 1px 1px rgba(0,0,0,.5);
+  background: linear-gradient(#81b5fb 0, #3c81f3 12%, #3c81f3 85%, #2a63d0 100%); border: 0; border-radius: 3px;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.35), inset -1px -1px 1px rgba(0,0,0,.3);
+}
+.taskbar-btn span { overflow: hidden; text-overflow: ellipsis; }
+.taskbar-btn:hover { background: linear-gradient(#a3caff 0, #5394fb 12%, #5394fb 85%, #3c78e4 100%); }
+.taskbar-btn.active { background: #1e52b7; box-shadow: inset 1px 1px 3px rgba(0,0,0,.7); }
+.taskbar-btn.alert { background: linear-gradient(#ffc078 0, #f0801a 15%, #e2700c 85%, #b85500 100%); animation: xp-alert 1s steps(1) 4; }
+@keyframes xp-alert { 50% { background: #3c81f3; } }
+/* zone de notification */
+.tray {
+  order: 1; flex-shrink: 0; align-self: stretch; width: 50px; margin-left: auto; border: 0; border-left: 1px solid #0a4f9e; cursor: pointer;
+  background: linear-gradient(#0c59b9 0, #139ee9 5%, #18b5f2 12%, #139beb 20%, #1290e8 80%, #095bc9 100%); box-shadow: inset 1px 0 0 #6fc3ff;
+}
+.tray img { display: block; width: 32px; height: 32px; margin: auto; image-rendering: pixelated; }
+.tray:hover img { filter: brightness(1.15); }
+.tray.ring { animation: xp-ring 1s steps(1) 4; }
+.tray.ring img { animation: xp-shake .5s linear 8; }
+@keyframes xp-ring { 0% { background: #f0801a; } 50% { background: #1290e8; } }
+@keyframes xp-shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+
+/* ========== MSN ========== */
+#win-msn { width: 420px; }
+#win-msn .titlebar { cursor: move; }
+#win-msn .window-content { display: flex; flex-direction: column; gap: .4rem; }
+.msn-head { display: flex; align-items: center; gap: .75rem; color: #000080; line-height: 1.4; }
+.msn-head img { width: 65px; height: 75px; padding: 3px; background: #fff; border: 1px solid #7f9db9; border-radius: 4px; }
+.msn-log { position: relative; height: 260px; min-height: 60px; flex-shrink: 1; padding: 6px 8px; overflow: auto; background: #fff; border: 1px solid #7f9db9; font-size: .9rem; line-height: 1.4; }
+#win-msn.maximized .msn-log { flex: 1; height: auto; }
+.msn-msg { margin-bottom: .5rem; }
+.msn-msg b { font-weight: normal; color: #808080; }
+.msn-msg p { padding-left: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msn-msg img { max-width: 68px; max-height: 68px; vertical-align: middle; }
+.msn-msg.me p { color: #000080; }
+.msn-msg.failed p { text-decoration: line-through; opacity: .6; }
+.msn-msg.info { padding: 3px 6px; font-size: .8rem; color: #000080; background: #e5ecf9; }
+.msn-typing { min-height: 1.1rem; font-size: .8rem; color: #000080; }
+#msn-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+#msn-form textarea, #msn-form input { padding: 4px 6px; font: 1rem Tahoma, Geneva, sans-serif; background: #fff; border: 1px solid #7f9db9; border-radius: 0; resize: none; }
+#msn-form input { grid-column: 1 / -1; }
+#msn-form button { padding: 0 12px; font: 1rem Tahoma, Geneva, sans-serif; color: #000080; background: #e5ecf9; border: 2px outset #a0c4f0; border-radius: 4px; cursor: pointer; }
+#msn-form button:disabled { color: #808080; cursor: default; }
+
+@media (prefers-reduced-motion: reduce){
+  .tray.ring { animation: none; background: #f0801a; }
+  .tray.ring img, .taskbar-btn.alert { animation: none; }
+}
+
+/* ========== Barres de défilement Windows XP, dans toutes les fenêtres ========== */
+.msn-log, .kits-files { overflow-y: scroll; }
+.xp-window ::-webkit-scrollbar { width: 17px; height: 17px; }
+.xp-window ::-webkit-scrollbar-track { background: linear-gradient(to right, #eeede5, #fefefb); }
+.xp-window ::-webkit-scrollbar-track:horizontal { background: linear-gradient(#eeede5, #fefefb); }
+.xp-window ::-webkit-scrollbar-corner { background: #ece9d8; }
+.xp-window ::-webkit-scrollbar-thumb, .xp-window ::-webkit-scrollbar-button:single-button {
+  background-color: #c8d6fb; background-position: center; background-repeat: no-repeat;
+  border: 1px solid #fff; border-radius: 3px; box-shadow: inset 0 0 0 1px #98b1e4, inset 2px 2px 1px #e1eafe;
+}
+.xp-window ::-webkit-scrollbar-thumb { min-height: 24px; min-width: 24px; }
+.xp-window ::-webkit-scrollbar-thumb:vertical { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M0 .5h7M0 2.5h7M0 4.5h7M0 6.5h7' stroke='%23eef4fe'/%3E%3Cpath d='M1 1.5h7M1 3.5h7M1 5.5h7M1 7.5h7' stroke='%238cb0f8'/%3E%3C/svg%3E"); }
+.xp-window ::-webkit-scrollbar-thumb:horizontal { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M.5 0v7M2.5 0v7M4.5 0v7M6.5 0v7' stroke='%23eef4fe'/%3E%3Cpath d='M1.5 1v7M3.5 1v7M5.5 1v7M7.5 1v7' stroke='%238cb0f8'/%3E%3C/svg%3E"); }
+.xp-window ::-webkit-scrollbar-button:single-button { display: block; width: 17px; height: 17px; }
+.xp-window ::-webkit-scrollbar-button:single-button:vertical:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17'%3E%3Cpath d='M4.5 10.5l4-4 4 4' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E"); }
+.xp-window ::-webkit-scrollbar-button:single-button:vertical:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17'%3E%3Cpath d='M4.5 6.5l4 4 4-4' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E"); }
+.xp-window ::-webkit-scrollbar-button:single-button:horizontal:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17'%3E%3Cpath d='M10.5 4.5l-4 4 4 4' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E"); }
+.xp-window ::-webkit-scrollbar-button:single-button:horizontal:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17'%3E%3Cpath d='M6.5 4.5l4 4-4 4' fill='none' stroke='%234d6185' stroke-width='2'/%3E%3C/svg%3E"); }
+.xp-window ::-webkit-scrollbar-thumb:hover, .xp-window ::-webkit-scrollbar-button:single-button:hover { background-color: #dce8ff; }
+.xp-window ::-webkit-scrollbar-thumb:active, .xp-window ::-webkit-scrollbar-button:single-button:active { background-color: #a9c0f5; }
+@supports not selector(::-webkit-scrollbar) {   /* Firefox : seules les couleurs sont réglables */
+  .xp-window * { scrollbar-color: #b9cbf9 #f3f2ea; }
+}
