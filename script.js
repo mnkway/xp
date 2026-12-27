@@ -717,8 +717,13 @@ function setupMsn(){
   const { message, email } = form.elements;
   const send   = form.querySelector('button');
   const sleep  = ms => new Promise(ok=>setTimeout(ok, ms));
+  const LEFT = [                             // messages restants, annoncés à partir du 2e
+    ' C\'était ton dernier message pour aujourd\'hui.',
+    ' Plus qu\'un seul message pour aujourd\'hui.'
+  ];
   const ERRORS = {
-    limit:'Tu as assez écrit pour aujourd\'hui, réessaie demain.',
+    limit:'Tu as déjà envoyé 3 messages aujourd\'hui, réessaie demain.',
+    full:'La boîte de Tathan est pleine pour aujourd\'hui, réessaie demain.',
     email:'Cette adresse e-mail ne passe pas.',
     robot:'Tu ressembles à un robot, réessaie.'
   };
@@ -842,7 +847,8 @@ function setupMsn(){
       const data = await res.json();
       if(!data.sent) throw new Error(ERRORS[data.error] || '');
       info.textContent = 'Message envoyé pour de vrai à Tathan, par e-mail.'
-        + (email.value.trim() ? '' : ' Laisse ton e-mail en dessous si tu veux une réponse.');
+        + (email.value.trim() ? '' : ' Laisse ton e-mail en dessous si tu veux une réponse.')
+        + (LEFT[data.left] || '');
     } catch(err){
       box.classList.add('failed');
       if(!message.value) message.value = text;
