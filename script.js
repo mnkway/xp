@@ -11,6 +11,11 @@ const TURNSTILE_KEY = location.hostname === 'localhost' ? '1x0000000000000000000
 
 /* ─────────────── Jeux list ─────────────── */
 const gameSlugs = [
+  'The_Legend_Of_Zelda_A_Link_To_The_Past',
+  'The_Legend_Of_Zelda',
+  'God_Of_War_Ragnaröck',
+  'God_Of_War_(2018)',
+  'Gregory_Horror_Show',
   'God_Of_War_Trilogie',
   'Metroid_Prime',
   'Sin_&_Punishment_Star_Successor',
