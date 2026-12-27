@@ -7,7 +7,7 @@ Photos: le nombre de photos.  Texte: facultatif.
 
 Nom:Red Gundam
 Type:HG
-Icone:
+Icone:MS06R
 Photos:8
 Texte:
 Le HG red gundam est une variante de du white gundam, un kit assez détaillé et très expresssif, des super articulations et de bons accessoires avec le boulet et les gros funnels qui permettent de donner beaucoup de caractere au kit et de le poser de tres nombreuses manière
